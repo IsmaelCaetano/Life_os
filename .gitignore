@@ -1,0 +1,13 @@
+node_modules
+dist
+.DS_Store
+.env
+.env.local
+.cache-npm
+.npm-cache
+.chrome-headless-profile
+dev-server.out.log
+dev-server.err.log
+dev8123.out.log
+dev8123.err.log
+desktop/.tools
