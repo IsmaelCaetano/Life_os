@@ -5,6 +5,7 @@ import { isSupabaseConfigured, supabase } from "../lib/supabaseClient";
 const USERS_TABLE = "app_users";
 const STATE_TABLE = "life_os_state";
 const ACCESS_REQUESTS_TABLE = "access_requests";
+const SESSION_COOKIE_NAME = "lifeos_session";
 const getTodayKey = () => new Date().toISOString().slice(0, 10);
 
 const baseState = createInitialState();
@@ -13,6 +14,51 @@ const validSlots = new Set(["morning", "work", "evening", "night"]);
 const validRoles = new Set(["user", "manager", "admin"]);
 const normalizeRole = (role) => (validRoles.has(role) ? role : "user");
 const normalizeLogin = (login) => (typeof login === "string" ? login.trim().toLowerCase() : "");
+
+const setSessionCookie = (user) => {
+  if (typeof document === "undefined" || !user) return;
+  const raw = JSON.stringify({
+    id: user.id,
+    login: user.login,
+    nome: user.nome,
+    role: user.role
+  });
+  const encoded = encodeURIComponent(btoa(unescape(encodeURIComponent(raw))));
+  document.cookie = `${SESSION_COOKIE_NAME}=${encoded}; path=/; samesite=lax`;
+};
+
+const clearSessionCookie = () => {
+  if (typeof document === "undefined") return;
+  document.cookie = `${SESSION_COOKIE_NAME}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; samesite=lax`;
+};
+
+const readSessionCookie = () => {
+  if (typeof document === "undefined") return null;
+
+  const cookiePair = document.cookie
+    .split(";")
+    .map((item) => item.trim())
+    .find((item) => item.startsWith(`${SESSION_COOKIE_NAME}=`));
+
+  if (!cookiePair) return null;
+
+  const encoded = cookiePair.slice(`${SESSION_COOKIE_NAME}=`.length);
+  try {
+    const decoded = decodeURIComponent(encoded);
+    const raw = decodeURIComponent(escape(atob(decoded)));
+    const parsed = JSON.parse(raw);
+
+    if (!parsed?.id || !parsed?.login) return null;
+    return {
+      id: parsed.id,
+      nome: parsed.nome || "Usuario",
+      login: parsed.login,
+      role: normalizeRole(parsed.role)
+    };
+  } catch {
+    return null;
+  }
+};
 
 const normalizeTask = (task) => ({
   id: task?.id || `task-${Date.now()}`,
@@ -196,7 +242,59 @@ export const useLifeStore = create((set, get) => ({
       return;
     }
 
-    set({ isReady: true, bootError: "" });
+    try {
+      const cookieUser = readSessionCookie();
+      if (!cookieUser) {
+        set({ isReady: true, bootError: "" });
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from(USERS_TABLE)
+        .select("id,nome,login,role")
+        .eq("id", cookieUser.id)
+        .eq("login", cookieUser.login)
+        .maybeSingle();
+
+      if (error) throw error;
+
+      if (!data) {
+        clearSessionCookie();
+        set({ isReady: true, bootError: "" });
+        return;
+      }
+
+      const user = {
+        id: data.id,
+        nome: data.nome,
+        login: data.login,
+        role: data.role
+      };
+
+      setSessionCookie(user);
+      set({
+        currentUser: user,
+        dataHydrated: false,
+        bootError: "",
+        userProfile: {
+          ...get().userProfile,
+          name: user.nome
+        }
+      });
+
+      await get().loadUserData(user.id);
+      set({ isReady: true, bootError: "" });
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.error("Erro ao restaurar sessao:", error);
+      clearSessionCookie();
+      set({
+        currentUser: null,
+        dataHydrated: false,
+        isReady: true,
+        bootError: "Falha ao restaurar sessao."
+      });
+    }
   },
 
   clearAuthFeedback: () => {
@@ -239,6 +337,8 @@ export const useLifeStore = create((set, get) => ({
         login: data.login,
         role: data.role
       };
+
+      setSessionCookie(user);
 
       set({
         currentUser: user,
@@ -427,6 +527,7 @@ export const useLifeStore = create((set, get) => ({
   },
 
   logout: () => {
+    clearSessionCookie();
     set({
       ...snapshotFromState(baseState),
       currentUser: null,
