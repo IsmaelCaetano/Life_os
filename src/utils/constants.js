@@ -27,7 +27,14 @@ export const NAV_ITEMS = [
   { to: "/goals", label: "Metas", key: "goals" },
   { to: "/weekly-review", label: "Revisao Semanal", key: "review" },
   { to: "/analytics", label: "Analises de Vida", key: "analytics" },
+  { to: "/admin", label: "Permissoes", key: "admin" },
   { to: "/settings", label: "Configuracoes", key: "settings" }
+];
+
+export const USER_ROLE_OPTIONS = [
+  { id: "user", label: "Usuario" },
+  { id: "manager", label: "Gestor" },
+  { id: "admin", label: "Admin" }
 ];
 
 export const LEVELS = [

@@ -9,6 +9,7 @@ import {
   LogOut,
   PanelLeftClose,
   Settings2,
+  ShieldCheck,
   Sparkles
 } from "lucide-react";
 import { NAV_ITEMS } from "../utils/constants";
@@ -22,6 +23,7 @@ const navIcons = {
   goals: Flag,
   review: BarChart3,
   analytics: HeartPulse,
+  admin: ShieldCheck,
   settings: Settings2
 };
 
@@ -30,6 +32,9 @@ const Sidebar = () => {
   const closeSidebar = useLifeStore((state) => state.closeSidebar);
   const currentUser = useLifeStore((state) => state.currentUser);
   const logout = useLifeStore((state) => state.logout);
+  const visibleNavItems = NAV_ITEMS.filter(
+    (item) => item.key !== "admin" || currentUser?.role === "admin"
+  );
 
   return (
     <>
@@ -55,7 +60,7 @@ const Sidebar = () => {
         </div>
 
         <nav className="space-y-1.5">
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = navIcons[item.key];
             return (
               <NavLink

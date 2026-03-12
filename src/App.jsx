@@ -10,12 +10,14 @@ import LifeAnalyticsPage from "./pages/LifeAnalyticsPage";
 import SettingsPage from "./pages/SettingsPage";
 import { useLifeStore } from "./store/useLifeStore";
 import LoginPage from "./pages/LoginPage";
+import AdminPermissionsPage from "./pages/AdminPermissionsPage";
 
 const App = () => {
   const isReady = useLifeStore((state) => state.isReady);
   const dataHydrated = useLifeStore((state) => state.dataHydrated);
   const bootError = useLifeStore((state) => state.bootError);
   const currentUser = useLifeStore((state) => state.currentUser);
+  const isAdmin = currentUser?.role === "admin";
 
   if (!isReady) {
     return (
@@ -53,6 +55,7 @@ const App = () => {
           <Route path="/goals" element={<GoalsPage />} />
           <Route path="/weekly-review" element={<WeeklyReviewPage />} />
           <Route path="/analytics" element={<LifeAnalyticsPage />} />
+          <Route path="/admin" element={isAdmin ? <AdminPermissionsPage /> : <Navigate to="/" replace />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
